@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YOTTA Scanner</title>
+<style>
+body{margin:0;padding:16px;font-family:sans-serif;background:#1e3a2b;color:#fff;text-align:center}
+#reader{max-width:500px;margin:0 auto;background:#000}
+button{margin:8px 4px;padding:12px 18px;border:0;border-radius:9px;font-weight:600}
+</style>
+</head>
+<body>
+<h3>Arahkan kamera ke QR</h3>
+<div id="reader"></div>
+<p id="msg">Membuka kamera...</p>
+<button id="flip">Ganti Kamera</button><button id="again">Coba Lagi</button><button onclick="window.close()">Tutup</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+const target = decodeURIComponent(location.hash.slice(1));
+const allowed = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(target);
+const msg = t => document.getElementById('msg').textContent = t;
+const scanner = new Html5Qrcode('reader');
+let facing = 'environment', busy = false;
+async function stop() { if (scanner.isScanning) await scanner.stop(); }
+async function start() {
+  if (busy) return; busy = true;
+  try {
+    await stop();
+    await scanner.start({ facingMode: facing }, { fps: 10, qrbox: 230 }, done);
+    msg('Kamera aktif');
+  } catch (e) { msg('Kamera gagal: ' + e + '. Izinkan kamera di pengaturan browser.'); }
+  busy = false;
+}
+let sent = false;
+async function done(text) {
+  if (sent) return; sent = true;
+  await stop();
+  if (window.opener && allowed) {
+    window.opener.postMessage({ type: 'yotta-qr', text }, target);
+    msg('Terkirim: ' + text);
+    setTimeout(() => window.close(), 400);
+  } else msg('Hasil: ' + text + ' (buka lewat tombol scan di aplikasi agar terkirim otomatis)');
+}
+document.getElementById('flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; sent = false; start(); };
+document.getElementById('again').onclick = () => { sent = false; start(); };
+window.addEventListener('pagehide', stop);
+start();
+</script>
+</body>
+</html>
